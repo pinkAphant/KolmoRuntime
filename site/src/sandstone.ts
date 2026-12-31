@@ -1,5 +1,5 @@
 import * as T from "three";
-import { rockAsset } from "./rocks.ts";
+import { sceneryAsset } from "./sceneryAssets.ts";
 import { height, type Heightfield } from "@khr3/world";
 import { TILE, WILDY_START, highwayX, randomStream } from "./route.ts";
 
@@ -65,7 +65,9 @@ export function sandstone(field: Heightfield, i: number, j: number, material: T.
     const mesh = new T.Mesh(geometry, material);
     mesh.name = "Sandstone";
     mesh.castShadow = !distant;
-    return { mesh, collider: distant ? null : rockAsset(mesh, false) };
+    if (distant) return { mesh, collider: null };
+    const asset = sceneryAsset([mesh], false);
+    return { mesh, collider: { asset, item: asset.bodies[0]!.colliders[0]! } };
 }
 
 /** Diffuse lighting from the actual scene sun and sky with vertex colors,

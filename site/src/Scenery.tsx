@@ -1,5 +1,5 @@
 import { sandstone } from "./sandstone.ts";
-import { rockBatch } from "./rocks.ts";
+import { cactusBatch, finishScenery, pineBatch, powerPoles, rockBatch } from "./sceneryAssets.ts";
 import { KhrCollider } from "@khr3/r3f";
 import { memo, useContext, useMemo, useRef } from "react";
 import * as T from "three";
@@ -7,24 +7,24 @@ import { Fn, dot, float, max, mix, normalize, positionLocal, pow, smoothstep, ve
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { useFrame } from "@react-three/fiber";
 import { Bvh } from "@pinkaphant/drei/core/Bvh.js";
-import { CuboidCollider, RigidBody, TrimeshCollider } from "@pinkaphant/react-three-rapier";
-import { height, type Heightfield } from "@khr3/world";
+import { RigidBody, TrimeshCollider } from "@pinkaphant/react-three-rapier";
+import type { Heightfield } from "@khr3/world";
 import { PlayContext, useStrictModeDispose } from "../../src/playContext.ts";
-import { BRIDGE_START, BRIDGE_X, DECK_Y, TILE, WILDY_START, highwayX, highwayY, randomStream, stopFor } from "./route.ts";
+import { BRIDGE_START, BRIDGE_X, DECK_Y, TILE, WILDY_START, highwayX, randomStream, stopFor } from "./route.ts";
 import { cabins, forest } from "./landmarks.ts";
 import { ISLAND, roadX, surfaceAt } from "./island.ts";
 import type { Point } from "./wildy.ts";
 
-type Shape = "box" | "pine" | "post";
+type Shape = "box" | "grass" | "post";
 function geometry(shape: Shape) {
     switch (shape) {
         case "box": return new T.BoxGeometry();
-        case "pine": return new T.ConeGeometry(1, 1, 8);
+        case "grass": return new T.ConeGeometry(1, 1, 8);
         case "post": return new T.CylinderGeometry(0.5, 0.5, 1, 8);
     }
 }
 
-/** One draw per primitive per chunk, including cable stays, tree crowns and grass. */
+/** Batch decorative grass, signs, wires and bridge parts by primitive. */
 class Batch {
     shapes = new Map<Shape, { matrix: T.Matrix4; color: T.Color }[]>();
     add(shape: Shape, color: string, pos: Point, size: Point, rotation: Point = [0, 0, 0]) {
@@ -150,40 +150,35 @@ export const Bridge = memo(function Bridge() {
 });
 
 function buildForest() {
-    const rocks = rockBatch(ISLAND, "Boulder");
+    const rocks = rockBatch(ISLAND, "Boulder"), trees = pineBatch(ISLAND);
     const b = new Batch(), r = randomStream(91, 81);
-    for (const { at: [x, y, z], kind, scale: s } of forest) {
+    for (const { at: [x, , z], kind, scale: s } of forest) {
         if (kind === "Boulder") {
             rocks.add(x, z, s, r() < 0.5 ? "#85877b" : "#b6a68b", [r(), r(), r()]);
-            continue;
+        } else {
+            trees.add(x, z, s, r);
         }
-        b.add("post", "#674131", [x, y + 1.6 * s, z], [0.45 * s, 4 * s, 0.45 * s]);
-        const colors = r() < 0.5 ? ["#194c3b", "#27634b", "#498154"] : ["#355b38", "#4d753f", "#719651"];
-        colors.forEach((color, n) => {
-            const a = (1.74 - n * 0.29) * s;
-            b.add("pine", color, [x, y + (2.65 + 1.17 * n) * s, z], [a, s * 3.35, a], [0, r(), 0]);
-        });
     }
     for (let k = 0; k < 4200; k++) {
         const x = r() * 196 - 98, z = r() * 184 - 86;
         if (Math.abs(x - roadX(z)) < 4.3 || cabins.some(([a,,c]) => Math.hypot(x - a, z - c) < 5)) continue;
         const p = surfaceAt(x, z, 0.06);
-        b.add("pine", r() < 0.4 ? "#a8b94f" : "#658842", p, [0.15, 0.18 + r() * 0.36, 0.13], [0, 0, r() - 0.5]);
+        b.add("grass", r() < 0.4 ? "#a8b94f" : "#658842", p, [0.15, 0.18 + r() * 0.36, 0.13], [0, 0, r() - 0.5]);
     }
     for (const z of [18, 76]) {
         const [x, y] = surfaceAt(roadX(z) - 5.6, z);
         b.add("post", "#564d3d", [x, y + 1.17, z + 0.11], [0.15, 2.65, 0.15]);
     }
-    return rocks.addTo(b.finish());
+    return finishScenery(b.finish(), rocks, trees);
 }
 
-function GroundScenery({ group, asset, items }: ReturnType<typeof buildForest>) {
+function GroundScenery({ group, batches }: ReturnType<typeof finishScenery>) {
     useBatch(group);
     return <>
         <primitive object={group} />
-        <RigidBody type="fixed" colliders={false}>
+        {batches.map(({ asset, items }, n) => <RigidBody key={n} type="fixed" colliders={false}>
             {items.map((item, i) => <KhrCollider key={i} item={item} asset={asset} />)}
-        </RigidBody>
+        </RigidBody>)}
     </>;
 }
 
@@ -192,48 +187,30 @@ export const IslandGrove = memo(function IslandGrove() {
     return <>
         <GroundScenery {...scenery} />
         {[18, 76].map(z => <Sign key={z} at={surfaceAt(roadX(z) - 5.6, z, 2.5)} title="Wildy ↑" sub={z === 18 ? "Cabins →" : "Narrows Br."} />)}
-        <RigidBody type="fixed" colliders={false}>
-            {forest.map(({ kind, at: [x, y, z], scale: s }, i) => kind === "Pine"
-                ? <CuboidCollider key={i} position={[x, y + 1.3 * s, z]} args={[0.18 * s, 1.85 * s, 0.18 * s]} />
-                : null)}
-        </RigidBody>
     </>;
 });
 
 function desert(field: Heightfield, i: number, j: number) {
     const r = randomStream(i, j), b = new Batch();
-    const rocks = rockBatch(field, "Roadside");
+    const rocks = rockBatch(field, "Roadside"), cacti = cactusBatch(field);
     for (let k = 0; k < 310; k++) {
         const x = field.originX + r() * TILE, z = field.originZ + r() * TILE;
         const d = Math.abs(x - highwayX(z));
         if (d < 24 || z < WILDY_START + 19) continue;
         const s = 0.5 + r() * 1.5;
         if (r() < 0.26) {
-            const y = height(field, x, z);
-            b.add("post", "#477151", [x, y + s, z], [0.28 * s, 2.3 * s, 0.28 * s]);
-            b.add("post", "#5c8050", [x + 0.42 * s, y + 1.22 * s, z], [0.22 * s, s, 0.22 * s]);
-            b.add("box", "#477151", [x + 0.21 * s, y + 0.83 * s, z], [0.45 * s, 0.2 * s, 0.21 * s]);
+            cacti.add(x, z, s);
         } else {
             rocks.add(x, z, s, k % 3 === 0 ? "#929041" : "#b87344", [r(), r(), 0]);
         }
     }
     if (i === 0) {
-        for (let z = field.originZ; z < field.originZ + TILE; z += 32) {
-            const p = (a: number): Point => [highwayX(a) - 8, highwayY(a) + 6.1, a];
-            const [x, y] = p(z);
-            b.add("post", "#69412d", [x, y - 3, z], [0.22, 6.65, 0.22]);
-            b.add("box", "#624433", [x, y - 0.17, z], [2.12, 0.16, 0.16]);
-            const [nx, ny] = p(z + 32);
-            for (const side of [-0.82, 0.82]) {
-                const mid: Point = [(x + nx) / 2 + side, (y + ny) / 2 - 0.82, z + 16];
-                b.beam("#382f29", [x + side, y, z], mid, 0.048);
-                b.beam("#382f29", mid, [nx + side, ny, z + 32], 0.048);
-            }
-        }
+        const poles = powerPoles(field, b.beam.bind(b));
         const stop = stopFor(j);
         b.add("post", "#67513f", [stop.x + 6, stop.y + 1.3, stop.z - 13.89], [0.14, 2.85, 0.14]);
+        return finishScenery(b.finish(), rocks, cacti, poles);
     }
-    return rocks.addTo(b.finish());
+    return finishScenery(b.finish(), rocks, cacti);
 }
 
 /** Use the actual instanced triangles for the static collision surface. */
