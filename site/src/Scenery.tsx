@@ -1,4 +1,6 @@
 import { sandstone } from "./sandstone.ts";
+import { rockBatch } from "./rocks.ts";
+import { KhrCollider } from "@khr3/r3f";
 import { memo, useContext, useMemo, useRef } from "react";
 import * as T from "three";
 import { Fn, dot, float, max, mix, normalize, positionLocal, pow, smoothstep, vec3 } from "three/tsl";
@@ -10,15 +12,14 @@ import { height, type Heightfield } from "@khr3/world";
 import { PlayContext, useStrictModeDispose } from "../../src/playContext.ts";
 import { BRIDGE_START, BRIDGE_X, DECK_Y, TILE, WILDY_START, highwayX, highwayY, randomStream, stopFor } from "./route.ts";
 import { cabins, forest } from "./landmarks.ts";
-import { roadX, surfaceAt } from "./island.ts";
+import { ISLAND, roadX, surfaceAt } from "./island.ts";
 import type { Point } from "./wildy.ts";
 
-type Shape = "box" | "rock" | "pine" | "post";
+type Shape = "box" | "pine" | "post";
 function geometry(shape: Shape) {
     switch (shape) {
         case "box": return new T.BoxGeometry();
         case "pine": return new T.ConeGeometry(1, 1, 8);
-        case "rock": return new T.DodecahedronGeometry(1);
         case "post": return new T.CylinderGeometry(0.5, 0.5, 1, 8);
     }
 }
@@ -149,10 +150,11 @@ export const Bridge = memo(function Bridge() {
 });
 
 function buildForest() {
+    const rocks = rockBatch(ISLAND, "Boulder");
     const b = new Batch(), r = randomStream(91, 81);
     for (const { at: [x, y, z], kind, scale: s } of forest) {
         if (kind === "Boulder") {
-            b.add("rock", r() < 0.5 ? "#85877b" : "#b6a68b", [x, y + 0.36 * s, z], [1.16 * s, s, 0.97 * s], [r(), r(), r()]);
+            rocks.add(x, z, s, r() < 0.5 ? "#85877b" : "#b6a68b", [r(), r(), r()]);
             continue;
         }
         b.add("post", "#674131", [x, y + 1.6 * s, z], [0.45 * s, 4 * s, 0.45 * s]);
@@ -172,36 +174,47 @@ function buildForest() {
         const [x, y] = surfaceAt(roadX(z) - 5.6, z);
         b.add("post", "#564d3d", [x, y + 1.17, z + 0.11], [0.15, 2.65, 0.15]);
     }
-    return b;
+    return rocks.addTo(b.finish());
+}
+
+function GroundScenery({ group, asset, items }: ReturnType<typeof buildForest>) {
+    useBatch(group);
+    return <>
+        <primitive object={group} />
+        <RigidBody type="fixed" colliders={false}>
+            {items.map((item, i) => <KhrCollider key={i} item={item} asset={asset} />)}
+        </RigidBody>
+    </>;
 }
 
 export const IslandGrove = memo(function IslandGrove() {
-    const group = useBatch(useMemo(() => buildForest().finish(), []));
+    const scenery = useMemo(buildForest, []);
     return <>
-        <primitive object={group} />
+        <GroundScenery {...scenery} />
         {[18, 76].map(z => <Sign key={z} at={surfaceAt(roadX(z) - 5.6, z, 2.5)} title="Wildy ↑" sub={z === 18 ? "Cabins →" : "Narrows Br."} />)}
         <RigidBody type="fixed" colliders={false}>
             {forest.map(({ kind, at: [x, y, z], scale: s }, i) => kind === "Pine"
                 ? <CuboidCollider key={i} position={[x, y + 1.3 * s, z]} args={[0.18 * s, 1.85 * s, 0.18 * s]} />
-                : <CuboidCollider key={i} position={[x, y + 0.42 * s, z]} args={[0.78 * s, 0.65 * s, 0.72 * s]} />)}
+                : null)}
         </RigidBody>
     </>;
 });
 
 function desert(field: Heightfield, i: number, j: number) {
     const r = randomStream(i, j), b = new Batch();
+    const rocks = rockBatch(field, "Roadside");
     for (let k = 0; k < 310; k++) {
         const x = field.originX + r() * TILE, z = field.originZ + r() * TILE;
         const d = Math.abs(x - highwayX(z));
         if (d < 24 || z < WILDY_START + 19) continue;
-        const y = height(field, x, z);
         const s = 0.5 + r() * 1.5;
         if (r() < 0.26) {
+            const y = height(field, x, z);
             b.add("post", "#477151", [x, y + s, z], [0.28 * s, 2.3 * s, 0.28 * s]);
             b.add("post", "#5c8050", [x + 0.42 * s, y + 1.22 * s, z], [0.22 * s, s, 0.22 * s]);
             b.add("box", "#477151", [x + 0.21 * s, y + 0.83 * s, z], [0.45 * s, 0.2 * s, 0.21 * s]);
         } else {
-            b.add("rock", k % 3 === 0 ? "#929041" : "#b87344", [x, y + 0.11 * s, z], [s, 0.63 * s, 0.88 * s], [r(), r(), 0]);
+            rocks.add(x, z, s, k % 3 === 0 ? "#929041" : "#b87344", [r(), r(), 0]);
         }
     }
     if (i === 0) {
@@ -220,7 +233,7 @@ function desert(field: Heightfield, i: number, j: number) {
         const stop = stopFor(j);
         b.add("post", "#67513f", [stop.x + 6, stop.y + 1.3, stop.z - 13.89], [0.14, 2.85, 0.14]);
     }
-    return b;
+    return rocks.addTo(b.finish());
 }
 
 /** Use the actual instanced triangles for the static collision surface. */
@@ -242,10 +255,10 @@ function instanceFaces(group: T.Group, name: Shape) {
 }
 
 function Roadside({ field, i, j }: { field: Heightfield; i: number; j: number }) {
-    const group = useBatch(useMemo(() => desert(field, i, j).finish(), [field, i, j]));
+    const scenery = useMemo(() => desert(field, i, j), [field, i, j]);
     const stop = stopFor(j);
     return <>
-        <primitive object={group} />
+        <GroundScenery {...scenery} />
         {i === 0 && <Sign at={[stop.x + 6, stop.y + 2.7, stop.z - 14]} title={stop.name}
             sub={(stop.pump ? "Fuel" : "Cabin") + (stop.side < 0 ? " →" : " ←")} />}
     </>;
@@ -255,14 +268,14 @@ export const Badlands = memo(function Badlands({ field, i, j, distant, rock }: {
     field: Heightfield; i: number; j: number; distant: boolean; rock: T.Material;
 }) {
     const play = useContext(PlayContext);
-    const geometry = useMemo(() => sandstone(field, i, j), [field, i, j]);
-    useStrictModeDispose(geometry, geo => geo.dispose());
+    const formation = useMemo(() => sandstone(field, i, j, rock, distant), [field, i, j, rock, distant]);
+    useStrictModeDispose(formation, f => f.mesh.geometry.dispose());
     return <>
-        {geometry && <Bvh key={geometry.uuid} indirect enabled={!distant}>
-            <mesh ref={distant ? undefined : play?.registerCameraCollider} geometry={geometry} material={rock} dispose={null} castShadow={!distant} />
+        {formation && <Bvh key={formation.mesh.uuid} indirect enabled={!distant}>
+            <primitive ref={distant ? undefined : play?.registerCameraCollider} object={formation.mesh} />
         </Bvh>}
-        {geometry && !distant && <RigidBody type="fixed" colliders={false}>
-            <TrimeshCollider args={[geometry.attributes.position!.array as Float32Array, geometry.index!.array as Uint32Array]} />
+        {formation?.collider && <RigidBody type="fixed" colliders={false}>
+            <KhrCollider {...formation.collider} />
         </RigidBody>}
         {!distant && <Roadside field={field} i={i} j={j} />}
     </>;

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { rockAsset } from "./rocks.ts";
 import { height, type Heightfield } from "@khr3/world";
 import { TILE, WILDY_START, highwayX, randomStream } from "./route.ts";
 
@@ -7,7 +8,7 @@ const colors = ["#9d573d", "#bd704c", "#a64d32", "#dc9558", "#ba6d3f", "#8d4938"
 
 /** Continuous strata wrap an irregular footprint. The cap, undercut and apron
  * belong to the same indexed surface used by Rapier and the distant view. */
-export function sandstone(field: Heightfield, i: number, j: number) {
+export function sandstone(field: Heightfield, i: number, j: number, material: T.Material, distant: boolean) {
     const random = randomStream(i + 317, j - 89);
     const positions: number[] = [], triangles: number[] = [], tints: number[] = [];
     const sides = 13;
@@ -61,7 +62,10 @@ export function sandstone(field: Heightfield, i: number, j: number) {
     geometry.setAttribute("color", new T.Float32BufferAttribute(tints, 3));
     geometry.setIndex(new T.Uint32BufferAttribute(triangles, 1));
     geometry.computeVertexNormals();
-    return geometry;
+    const mesh = new T.Mesh(geometry, material);
+    mesh.name = "Sandstone";
+    mesh.castShadow = !distant;
+    return { mesh, collider: distant ? null : rockAsset(mesh, false) };
 }
 
 /** Diffuse lighting from the actual scene sun and sky with vertex colors,
