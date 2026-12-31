@@ -1,6 +1,6 @@
 {
   "name": "@pinkaphant/kolmo-runtime",
-  "version": "0.33.0",
+  "version": "0.33.1",
   "description": "Single-player React Three Fiber game runtime with ecctrl and Rapier.",
   "license": "MIT",
   "type": "module",
@@ -73,7 +73,8 @@
     "prepack": "npm run build >&2",
     "test": "node --test \"test/*.test.mjs\"",
     "test:play": "npm run site:build && node --test test/play.mjs",
-    "verify": "npm run typecheck && npm run build && npm run site:build && npm test"
+    "verify": "npm run typecheck && npm run build && npm run site:build && npm test",
+    "deploy": "npm run site:build && cf deploy site/dist"
   },
   "peerDependencies": {
     "@pinkaphant/drei": "10.7.11",
