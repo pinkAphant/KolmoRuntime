@@ -115,6 +115,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pinkAphant/Kolmo.git"
+    "url": "git+https://github.com/pinkAphant/KolmoRuntime.git"
   }
 }
