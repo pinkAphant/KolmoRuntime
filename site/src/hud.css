@@ -1,0 +1,65 @@
+.hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    color: #fffdf4;
+    font-size: 14px;
+    font-weight: 600;
+    text-shadow: 0 1px 3px #151909bd;
+}
+.keys, .prompt, .speed {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.keys {
+    left: 24px;
+    bottom: 22px;
+    font-size: 12px;
+    gap: 18px;
+}
+.keys span { display: flex; align-items: center; gap: 6px; }
+kbd {
+    border: 1px solid #ffffff8a;
+    padding: 3px 6px;
+    background: #131c1ba6;
+    border-radius: 5px;
+    font: 600 12px/1.2 ui-monospace, monospace;
+    letter-spacing: .04em;
+}
+.prompt {
+    left: 50%;
+    bottom: 11%;
+    transform: translateX(-50%);
+    padding: 9px 15px 9px 10px;
+    border-radius: 8px;
+    background: #10181bd4;
+    box-shadow: 0 2px 8px #131a1024;
+}
+.prompt kbd { background: #ffe39a; color: #151d1b; text-shadow: none; }
+.speed {
+    right: 28px;
+    bottom: 18px;
+    align-items: baseline;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+}
+.speed strong { font-size: 48px; font-style: italic; font-variant-numeric: tabular-nums; }
+.reticle {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 0 2px #000;
+}
+@media (pointer: coarse), (max-width: 640px) {
+    .keys, .prompt { display: none; }
+    .speed { top: max(12px, env(safe-area-inset-top)); left: 16px; bottom: auto; }
+    .speed strong { font-size: 30px; }
+}

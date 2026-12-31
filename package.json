@@ -1,0 +1,119 @@
+{
+  "name": "@pinkaphant/kolmo-runtime",
+  "version": "0.33.0",
+  "description": "Single-player React Three Fiber game runtime with ecctrl and Rapier.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "node": {
+        "types": "./dist/node.d.ts",
+        "import": "./dist/node.js"
+      },
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./decals": {
+      "types": "./dist/decals.d.ts",
+      "import": "./dist/decals.js"
+    },
+    "./shatter": {
+      "types": "./dist/shatter.d.ts",
+      "import": "./dist/shatter.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.js"
+    },
+    "./water": {
+      "types": "./dist/water/index.d.ts",
+      "import": "./dist/water.js"
+    },
+    "./water/react": {
+      "types": "./dist/water/react.d.ts",
+      "import": "./dist/water-react.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@khr3/cad": "0.43.0",
+    "@khr3/core": "0.43.0",
+    "@khr3/r3f": "0.43.0",
+    "@khr3/roads": "0.43.0",
+    "@khr3/world": "0.43.0",
+    "three-mesh-bvh": "^0.8.3",
+    "zod": "^4.5.0",
+    "zustand": "^5.0.0"
+  },
+  "overrides": {
+    "@react-three/fiber": "$@react-three/fiber",
+    "three": "$three"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "vite build --config vite.lib.config.ts && tsc -p tsconfig.build.json",
+    "dev": "vite --host 127.0.0.1 --port 5174",
+    "site:dev": "npm run dev",
+    "site:build": "vite build",
+    "site:preview": "vite preview",
+    "prepack": "npm run build >&2",
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:play": "npm run site:build && node --test test/play.mjs",
+    "verify": "npm run typecheck && npm run build && npm run site:build && npm test"
+  },
+  "peerDependencies": {
+    "@pinkaphant/drei": "10.7.11",
+    "@pinkaphant/ecctrl": "2.0.4-beta.30",
+    "@pinkaphant/rapier3d-simd-compat": "0.21.5",
+    "@pinkaphant/react-three-rapier": "2.2.5",
+    "@react-three/fiber": "10.0.0-beta.1",
+    "@types/three": "0.188.0",
+    "react": ">=19.2.7",
+    "react-dom": ">=19.2.7",
+    "three": "0.188.0"
+  },
+  "peerDependenciesMeta": {
+    "react-dom": {
+      "optional": true
+    },
+    "@types/three": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@pinkaphant/drei": "10.7.11",
+    "@pinkaphant/ecctrl": "2.0.4-beta.30",
+    "@pinkaphant/rapier3d-simd-compat": "0.21.5",
+    "@pinkaphant/react-three-rapier": "2.2.5",
+    "@react-three/fiber": "10.0.0-beta.1",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.2.16",
+    "@types/react-dom": "^19.2.3",
+    "@types/three": "0.188.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "playwright": "^1.65.1",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "three": "0.188.0",
+    "typescript": "^5.8.3",
+    "vite": "^8.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pinkAphant/Kolmo.git"
+  }
+}
